@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Galina - Cloth-Controlled Piano</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.cycling74.com/rnbo/latest/rnbo.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>GALINA</h1>
+      <p class="subtitle">cloth-controlled just intonation piano</p>
+      <div class="mode-toggle">
+        <button id="setupModeBtn" class="mode-btn active">Setup Mode</button>
+        <button id="perfModeBtn" class="mode-btn">Performance Mode</button>
+      </div>
+    </header>
+
+    <!-- Setup Mode View -->
+    <div id="setupView" class="view active">
+      <div class="panels">
+        <!-- Panel 1: Connection & Audio -->
+        <div class="panel">
+          <h2>Connection & Audio</h2>
+          <div class="controls">
+            <button id="connectBtn" class="primary">Connect to PiezoXiao</button>
+            <button id="startAudioBtn" class="primary" disabled>Start Audio</button>
+            <div class="status">
+              <span class="status-label">Status:</span>
+              <span id="statusText">Disconnected</span>
+            </div>
+          </div>
+          
+          <div class="diagnostics">
+            <h3>Diagnostics</h3>
+            <div class="diag-item">
+              <span>Device:</span>
+              <span id="deviceName">—</span>
+            </div>
+            <div class="diag-item">
+              <span>Bytes received:</span>
+              <span id="bytesReceived">0</span>
+            </div>
+            <div class="diag-item">
+              <span>Lines parsed:</span>
+              <span id="linesParsed">0</span>
+            </div>
+            <div class="diag-item payload">
+              <span>Last payload:</span>
+              <code id="lastPayload">—</code>
+            </div>
+          </div>
+
+          <div class="data-copy">
+            <h3>Recent Data</h3>
+            <button id="copyDataBtn" class="secondary" style="margin-bottom:0.5rem;">Copy Recent Data</button>
+            <textarea id="recentDataArea" readonly></textarea>
+          </div>
+
+          <div class="test-mode">
+            <button id="testModeBtn" class="toggle-btn">Test Data Mode</button>
+            <button id="triggerClusterBtn" class="secondary" disabled>Trigger Cluster</button>
+            <button id="fxTestBtn" class="secondary" disabled>Test FX</button>
+            <button id="resetWorldBtn" class="secondary">Reset World</button>
+          </div>
+
+          <div class="log-section">
+            <h3>Log</h3>
+            <textarea id="logArea" readonly></textarea>
+          </div>
+        </div>
+
+        <!-- Panel 2: Piano & Mapping -->
+        <div class="panel">
+          <h2>Piano & Mapping</h2>
+          
+          <div class="control-group">
+            <label for="baseKeySelect">Base Key</label>
+            <select id="baseKeySelect">
+              <option value="C">C</option>
+              <option value="D">D</option>
+              <option value="E">E</option>
+              <option value="F">F</option>
+              <option value="G">G</option>
+              <option value="A">A</option>
+              <option value="B">B</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="clusterSizeSlider">Cluster Size: <span id="clusterSizeValue">5</span></label>
+            <input type="range" id="clusterSizeSlider" min="1" max="8" value="5" step="1">
+          </div>
+
+          <div class="control-group">
+            <label for="densitySlider">Density: <span id="densityValue">50</span></label>
+            <input type="range" id="densitySlider" min="0" max="100" value="50" step="1">
+          </div>
+
+          <div class="control-group">
+            <label for="registerSelect">Register</label>
+            <select id="registerSelect">
+              <option value="low">Low</option>
+              <option value="mid" selected>Mid</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+
+          <h3>Gesture Mapping</h3>
+
+          <div class="control-group">
+            <label for="sensitivitySlider">Sensitivity: <span id="sensitivityValue">1.0</span></label>
+            <input type="range" id="sensitivitySlider" min="0.2" max="5.0" value="1.0" step="0.1">
+          </div>
+
+          <div class="control-group">
+            <label for="thresholdSlider">Threshold (mV): <span id="thresholdValue">200</span></label>
+            <input type="range" id="thresholdSlider" min="0" max="2000" value="200" step="10">
+          </div>
+
+          <div class="control-group">
+            <label for="rateSensSlider">Rate Sensitivity: <span id="rateSensValue">70</span></label>
+            <input type="range" id="rateSensSlider" min="0" max="100" value="70" step="1">
+          </div>
+
+          <div class="control-group">
+            <label for="densitySensSlider">Density Sensitivity: <span id="densitySensValue">60</span></label>
+            <input type="range" id="densitySensSlider" min="0" max="100" value="60" step="1">
+          </div>
+
+          <div class="control-group">
+            <label for="velocitySensSlider">Velocity Sensitivity: <span id="velocitySensValue">80</span></label>
+            <input type="range" id="velocitySensSlider" min="0" max="100" value="80" step="1">
+          </div>
+        </div>
+
+        <!-- Panel 3: Movement Monitor -->
+        <div class="panel">
+          <h2>Movement Monitor</h2>
+          
+          <div class="monitor-grid">
+            <div class="monitor-item">
+              <span class="monitor-label">env (mV)</span>
+              <span class="monitor-value" id="monitorEnv">0</span>
+            </div>
+            <div class="monitor-item">
+              <span class="monitor-label">d_env</span>
+              <span class="monitor-value" id="monitorDEnv">0</span>
+            </div>
+            <div class="monitor-item">
+              <span class="monitor-label">jerk</span>
+              <span class="monitor-value" id="monitorJerk">0</span>
+            </div>
+            <div class="monitor-item">
+              <span class="monitor-label">burst</span>
+              <span class="monitor-value" id="monitorBurst">0</span>
+            </div>
+            <div class="monitor-item">
+              <span class="monitor-label">zcr</span>
+              <span class="monitor-value" id="monitorZcr">0</span>
+            </div>
+            <div class="monitor-item">
+              <span class="monitor-label">gate</span>
+              <span class="monitor-value" id="monitorGate">0</span>
+            </div>
+          </div>
+
+          <div class="bar-container">
+            <label>Envelope</label>
+            <div class="bar-track">
+              <div class="bar-fill" id="envBar"></div>
+            </div>
+          </div>
+
+          <div class="bar-container">
+            <label>Burst</label>
+            <div class="bar-track">
+              <div class="bar-fill" id="burstBar"></div>
+            </div>
+          </div>
+
+          <div class="gate-indicator">
+            <div class="gate-lamp" id="gateLamp"></div>
+            <span>Gate</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Performance Mode View -->
+    <div id="perfView" class="view">
+      <div class="perf-container">
+        <div class="perf-status">
+          <span id="perfStatusText">Disconnected</span>
+        </div>
+        
+        <div class="perf-preset">
+          <span id="perfPresetName">Dry Piano</span>
+        </div>
+
+        <div class="perf-effects-area">
+          <div class="perf-effects-sidebar">
+            <h3>Available Effects</h3>
+            <div id="perfAvailableEffects" class="perf-available-effects"></div>
+          </div>
+          
+          <div class="perf-effects-center">
+            <div id="perfActiveChain" class="perf-active-chain">
+              <p class="perf-chain-hint">Drag effects here to activate</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="perf-bar-container">
+          <label>Movement</label>
+          <div class="perf-bar-track">
+            <div class="perf-bar-fill" id="perfEnvBar"></div>
+          </div>
+        </div>
+
+        <div class="perf-gate-indicator">
+          <div class="perf-gate-lamp" id="perfGateLamp"></div>
+          <span>Active</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
